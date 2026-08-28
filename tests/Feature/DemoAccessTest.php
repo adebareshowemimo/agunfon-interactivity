@@ -50,10 +50,7 @@ class DemoAccessTest extends TestCase
             ->assertRedirect(route('demo.serve', ['demo' => 'client-sample', 'path' => 'index.html']));
 
         $indexResponse = $this->get('/demo/client-sample/index.html')->assertOk();
-        $this->assertSame(
-            realpath($this->demoRoot.'/client-sample/index.html'),
-            $indexResponse->baseResponse->getFile()->getPathname()
-        );
+        $indexResponse->assertSee('Protected demo', false);
 
         $assetResponse = $this->get('/demo/client-sample/assets/player.js')->assertOk();
         $this->assertSame(
@@ -76,5 +73,20 @@ class DemoAccessTest extends TestCase
         $code = app(DemoPasscodeService::class)->currentCode();
         $this->post('/demo/unlock', ['passcode' => $code])
             ->assertRedirect('/demo/client-sample/index.html');
+    }
+
+    public function test_captivate_index_receives_the_compatibility_shim(): void
+    {
+        File::put(
+            $this->demoRoot.'/client-sample/index.html',
+            '<html><head></head><body><script>cpXHRJSLoader.js(lJSFiles,function(){ initializeCP(); });</script></body></html>'
+        );
+
+        $response = $this->withSession(['demo_access_expires_at' => time() + 60])
+            ->get('/demo/client-sample/index.html')
+            ->assertOk();
+
+        $response->assertSee("typeof event.data !== 'string'", false);
+        $response->assertSee('cp.model.data.project_main.autoplay = true;', false);
     }
 }

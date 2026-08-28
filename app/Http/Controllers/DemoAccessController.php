@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\DemoPasscodeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -53,7 +54,7 @@ class DemoAccessController extends Controller
         return redirect()->route('demo.index');
     }
 
-    public function serve(string $demo, ?string $path = null): BinaryFileResponse|RedirectResponse
+    public function serve(string $demo, ?string $path = null): BinaryFileResponse|RedirectResponse|Response
     {
         abort_unless((bool) preg_match('/\A[a-zA-Z0-9_-]+\z/', $demo), 404);
 
@@ -80,7 +81,54 @@ class DemoAccessController extends Controller
             404
         );
 
+        if (strtolower(pathinfo($file, PATHINFO_BASENAME)) === 'index.html') {
+            return $this->serveCaptivateIndex($file);
+        }
+
         return response()->file($file, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+            'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+        ]);
+    }
+
+    private function serveCaptivateIndex(string $file): Response
+    {
+        $html = (string) file_get_contents($file);
+
+        // Captivate 11's message listener assumes every postMessage payload is
+        // JSON text. Browser extensions commonly send objects, which makes the
+        // legacy listener throw before or during playback initialization.
+        $messageGuard = <<<'HTML'
+<script>
+window.addEventListener('message', function (event) {
+    if (typeof event.data !== 'string') {
+        event.stopImmediatePropagation();
+    }
+}, true);
+</script>
+HTML;
+
+        $html = preg_replace_callback(
+            '/<head\b[^>]*>/i',
+            fn (array $match) => $match[0]."\n".$messageGuard,
+            $html,
+            1
+        ) ?? $html;
+
+        // These packages were published with autoplay disabled but without a
+        // usable poster/play control (the generated control is 0x0). At this
+        // callback all runtime files are loaded, but the movie has not yet been
+        // initialized, making this the safe point to enable playback.
+        $html = preg_replace_callback(
+            '/cpXHRJSLoader\.js\(lJSFiles,function\(\)\s*\{/',
+            fn (array $match) => $match[0]."\n                            cp.model.data.project_main.autoplay = true;",
+            $html,
+            1
+        ) ?? $html;
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Pragma' => 'no-cache',
             'X-Robots-Tag' => 'noindex, nofollow, noarchive',
