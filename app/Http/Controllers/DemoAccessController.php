@@ -86,10 +86,30 @@ class DemoAccessController extends Controller
         }
 
         return response()->file($file, [
+            'Content-Type' => $this->contentTypeFor($file),
             'Cache-Control' => 'private, no-store, max-age=0',
             'Pragma' => 'no-cache',
             'X-Robots-Tag' => 'noindex, nofollow, noarchive',
         ]);
+    }
+
+    private function contentTypeFor(string $file): string
+    {
+        return match (strtolower(pathinfo($file, PATHINFO_EXTENSION))) {
+            'css' => 'text/css; charset=UTF-8',
+            'js' => 'application/javascript; charset=UTF-8',
+            // Captivate's .json files contain JavaScript wrappers and are read as
+            // responseText, so they must not be decoded as ordinary JSON.
+            'json', 'txt' => 'text/plain; charset=UTF-8',
+            'html', 'htm' => 'text/html; charset=UTF-8',
+            'svg' => 'image/svg+xml',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'pdf' => 'application/pdf',
+            'mp3' => 'audio/mpeg',
+            default => 'application/octet-stream',
+        };
     }
 
     private function serveCaptivateIndex(string $file): Response

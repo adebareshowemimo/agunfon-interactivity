@@ -20,6 +20,7 @@ class DemoAccessTest extends TestCase
         File::ensureDirectoryExists($this->demoRoot.'/client-sample/assets');
         File::put($this->demoRoot.'/client-sample/index.html', '<h1>Protected demo</h1>');
         File::put($this->demoRoot.'/client-sample/assets/player.js', 'window.demo = true;');
+        File::put($this->demoRoot.'/client-sample/assets/player.css', '.demo { display: block; }');
     }
 
     protected function tearDown(): void
@@ -89,5 +90,13 @@ class DemoAccessTest extends TestCase
         $response->assertSee("typeof event.data !== 'string'", false);
         $response->assertSee('cp.model.data.project_main.autoplay = true;', false);
         $response->assertSee('cp.autoPlayNeedsUserClick = function () { return false; };', false);
+    }
+
+    public function test_demo_stylesheets_are_served_with_a_browser_safe_mime_type(): void
+    {
+        $this->withSession(['demo_access_expires_at' => time() + 60])
+            ->get('/demo/client-sample/assets/player.css')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/css; charset=UTF-8');
     }
 }
