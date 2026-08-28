@@ -122,7 +122,7 @@ HTML;
         // initialized, making this the safe point to enable playback.
         $html = preg_replace_callback(
             '/cpXHRJSLoader\.js\(lJSFiles,function\(\)\s*\{/',
-            fn (array $match) => $match[0]."\n                            cp.model.data.project_main.autoplay = true;",
+            fn (array $match) => $match[0]."\n                            cp.model.data.project_main.autoplay = true;\n                            cp.autoPlayNeedsUserClick = function () { return false; };",
             $html,
             1
         ) ?? $html;

@@ -88,5 +88,6 @@ class DemoAccessTest extends TestCase
 
         $response->assertSee("typeof event.data !== 'string'", false);
         $response->assertSee('cp.model.data.project_main.autoplay = true;', false);
+        $response->assertSee('cp.autoPlayNeedsUserClick = function () { return false; };', false);
     }
 }
