@@ -46,7 +46,10 @@ class DemoAccessTest extends TestCase
 
         $this->post('/demo/unlock', ['passcode' => $code])->assertRedirect(route('demo.index'));
         $this->get('/demo')->assertOk()->assertSee('Client Sample');
-        $indexResponse = $this->get('/demo/client-sample')->assertOk();
+        $this->get('/demo/client-sample')
+            ->assertRedirect(route('demo.serve', ['demo' => 'client-sample', 'path' => 'index.html']));
+
+        $indexResponse = $this->get('/demo/client-sample/index.html')->assertOk();
         $this->assertSame(
             realpath($this->demoRoot.'/client-sample/index.html'),
             $indexResponse->baseResponse->getFile()->getPathname()
@@ -64,5 +67,14 @@ class DemoAccessTest extends TestCase
         $this->withSession(['demo_access_expires_at' => time() + 60])
             ->get('/demo/client-sample/../.env')
             ->assertNotFound();
+    }
+
+    public function test_direct_html_link_is_restored_after_unlocking(): void
+    {
+        $this->get('/demo/client-sample/index.html')->assertRedirect(route('demo.index'));
+
+        $code = app(DemoPasscodeService::class)->currentCode();
+        $this->post('/demo/unlock', ['passcode' => $code])
+            ->assertRedirect('/demo/client-sample/index.html');
     }
 }

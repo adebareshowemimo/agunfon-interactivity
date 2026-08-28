@@ -53,17 +53,26 @@ class DemoAccessController extends Controller
         return redirect()->route('demo.index');
     }
 
-    public function serve(string $demo, ?string $path = null): BinaryFileResponse
+    public function serve(string $demo, ?string $path = null): BinaryFileResponse|RedirectResponse
     {
         abort_unless((bool) preg_match('/\A[a-zA-Z0-9_-]+\z/', $demo), 404);
+
+        // Captivate packages use relative URLs such as assets/js/.... Serving the
+        // entry document at an explicit filename gives the browser the correct
+        // /demo/{demo}/ base directory for every relative request.
+        if ($path === null) {
+            return redirect()->route('demo.serve', [
+                'demo' => $demo,
+                'path' => 'index.html',
+            ]);
+        }
 
         $root = realpath((string) config('demos.path'));
         $demoRoot = $root === false ? false : realpath($root.DIRECTORY_SEPARATOR.$demo);
         abort_unless($root !== false && $demoRoot !== false && is_dir($demoRoot), 404);
         abort_unless($demoRoot === $root.DIRECTORY_SEPARATOR.$demo, 404);
 
-        $relativePath = $path ?: 'index.html';
-        $file = realpath($demoRoot.DIRECTORY_SEPARATOR.$relativePath);
+        $file = realpath($demoRoot.DIRECTORY_SEPARATOR.$path);
         abort_unless(
             $file !== false
             && is_file($file)

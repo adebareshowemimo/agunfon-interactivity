@@ -18,7 +18,8 @@ class EnsureDemoAccess
 
         // Only an actual course page becomes the post-login destination. Asset
         // requests must not replace it when a browser loads several URLs at once.
-        if ($request->isMethod('GET') && ! str_contains(basename($request->path()), '.')) {
+        $extension = strtolower(pathinfo($request->path(), PATHINFO_EXTENSION));
+        if ($request->isMethod('GET') && in_array($extension, ['', 'html', 'htm'], true)) {
             $request->session()->put('url.intended', $request->fullUrl());
         }
 

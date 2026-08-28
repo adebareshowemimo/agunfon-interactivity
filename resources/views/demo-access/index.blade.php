@@ -103,7 +103,7 @@
                                             <h2 class="font-display h5 mb-0">{{ $demo['title'] }}</h2>
                                         </div>
                                         <p class="text-secondary flex-grow-1">{{ $demo['description'] }}</p>
-                                        <a class="btn btn-primary align-self-start" href="{{ route('demo.serve', ['demo' => $demo['slug']]) }}" target="_blank" rel="noopener">Launch demo</a>
+                                        <a class="btn btn-primary align-self-start" href="{{ route('demo.serve', ['demo' => $demo['slug'], 'path' => 'index.html']) }}" target="_blank" rel="noopener">Launch demo</a>
                                     </div>
                                 </article>
                             </div>
