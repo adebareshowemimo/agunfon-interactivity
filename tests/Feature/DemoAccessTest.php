@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\DemoPasscodeService;
+use Illuminate\Support\Facades\File;
+use Tests\TestCase;
+
+class DemoAccessTest extends TestCase
+{
+    private string $demoRoot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->demoRoot = storage_path('framework/testing/demo-access');
+        config()->set('demos.path', $this->demoRoot);
+        config()->set('demos.secret', 'test-demo-secret');
+        File::ensureDirectoryExists($this->demoRoot.'/client-sample/assets');
+        File::put($this->demoRoot.'/client-sample/index.html', '<h1>Protected demo</h1>');
+        File::put($this->demoRoot.'/client-sample/assets/player.js', 'window.demo = true;');
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->demoRoot);
+        parent::tearDown();
+    }
+
+    public function test_demo_package_requires_a_passcode(): void
+    {
+        $this->get('/demo/client-sample')->assertRedirect(route('demo.index'));
+    }
+
+    public function test_invalid_passcode_is_rejected(): void
+    {
+        $this->from('/demo')->post('/demo/unlock', ['passcode' => '000000'])
+            ->assertRedirect('/demo')
+            ->assertSessionHasErrors('passcode');
+    }
+
+    public function test_valid_passcode_unlocks_index_and_assets(): void
+    {
+        $code = app(DemoPasscodeService::class)->currentCode();
+
+        $this->post('/demo/unlock', ['passcode' => $code])->assertRedirect(route('demo.index'));
+        $this->get('/demo')->assertOk()->assertSee('Client Sample');
+        $indexResponse = $this->get('/demo/client-sample')->assertOk();
+        $this->assertSame(
+            realpath($this->demoRoot.'/client-sample/index.html'),
+            $indexResponse->baseResponse->getFile()->getPathname()
+        );
+
+        $assetResponse = $this->get('/demo/client-sample/assets/player.js')->assertOk();
+        $this->assertSame(
+            realpath($this->demoRoot.'/client-sample/assets/player.js'),
+            $assetResponse->baseResponse->getFile()->getPathname()
+        );
+    }
+
+    public function test_path_traversal_is_not_served(): void
+    {
+        $this->withSession(['demo_access_expires_at' => time() + 60])
+            ->get('/demo/client-sample/../.env')
+            ->assertNotFound();
+    }
+}

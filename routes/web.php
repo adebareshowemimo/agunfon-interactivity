@@ -4,6 +4,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DemoRequestController;
 use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\DemoAccessController;
+use App\Http\Middleware\EnsureDemoAccess;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ContactController as AdminContactController;
@@ -14,6 +16,18 @@ use App\Http\Controllers\Admin\NewsletterController as AdminNewsletterController
 Route::get('/', function () {
     return view('landing');
 })->name('home');
+
+// Private client e-learning previews. Demo packages live outside public/ and
+// every package asset is streamed through the session access check.
+Route::get('/demo', [DemoAccessController::class, 'index'])->name('demo.index');
+Route::post('/demo/unlock', [DemoAccessController::class, 'unlock'])
+    ->middleware('throttle:5,1')
+    ->name('demo.unlock');
+Route::post('/demo/logout', [DemoAccessController::class, 'logout'])->name('demo.logout');
+Route::get('/demo/{demo}/{path?}', [DemoAccessController::class, 'serve'])
+    ->where('path', '.*')
+    ->middleware(EnsureDemoAccess::class)
+    ->name('demo.serve');
 
 Route::get('/pricing', function () {
     return view('pricing');
